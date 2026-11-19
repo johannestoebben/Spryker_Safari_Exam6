@@ -1,0 +1,57 @@
+<?xml version="1.0"?>
+<statemachine
+        xmlns="spryker:oms-01"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="spryker:oms-01 http://static.spryker.com/oms-01.xsd">
+
+    <process name="CustomOrderProcess" main="true">
+
+        <states>
+            <state name="new" display="oms.state.new">
+                <flag>cancellable</flag>
+            </state>
+            <state name="paid" reserved="true" display="oms.state.paid"/>
+            <state name="shipped" reserved="true" display="oms.state.shipped"/>
+            <state name="canceled" display="oms.state.canceled"/>
+            <state name="closed" display="oms.state.closed"/>
+        </states>
+
+        <transitions>
+            <!-- Payment authorized: only possible if the condition confirms the authorization. -->
+            <transition happy="true" condition="CustomOrderProcess/IsPaymentAuthorized">
+                <source>new</source>
+                <target>paid</target>
+                <event>authorize_payment</event>
+            </transition>
+
+            <!-- Payment failed: order stays in "new" and is canceled (manually or by timeout). -->
+            <transition>
+                <source>new</source>
+                <target>canceled</target>
+                <event>cancel_order</event>
+            </transition>
+
+            <transition happy="true">
+                <source>paid</source>
+                <target>shipped</target>
+                <event>ship_order</event>
+            </transition>
+
+            <transition happy="true">
+                <source>shipped</source>
+                <target>closed</target>
+                <event>confirm_shipment</event>
+            </transition>
+        </transitions>
+
+        <events>
+            <!-- Runs automatically when the order is placed; manual to allow a retry from the Back Office. -->
+            <event name="authorize_payment" onEnter="true" manual="true" command="CustomOrderProcess/AuthorizePayment"/>
+            <!-- Fires when the payment failed: manually, or automatically if the order is still "new" after the timeout. -->
+            <event name="cancel_order" manual="true" timeout="5 minutes"/>
+            <event name="ship_order" manual="true" command="CustomOrderProcess/ShipOrder"/>
+            <event name="confirm_shipment" manual="true"/>
+        </events>
+    </process>
+
+</statemachine>
